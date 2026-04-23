@@ -4,7 +4,7 @@ import com.amazonaws.services.dynamodbv2.streamsadapter.model.RecordAdapter
 import com.amazonaws.services.dynamodbv2.model.{ AttributeValue => AttributeValueV1 }
 import com.scylladb.migrator.AttributeValueUtils
 import com.scylladb.migrator.config.{ AWSCredentials, SourceSettings, TargetSettings }
-import org.apache.logging.log4j.LogManager
+import org.apache.log4j.LogManager
 import org.apache.spark.rdd.RDD
 import org.apache.spark.sql.SparkSession
 import org.apache.spark.streaming.StreamingContext
@@ -42,8 +42,7 @@ object DynamoStreamReplication {
     msgs: RDD[Option[DynamoItem]],
     target: TargetSettings.DynamoDB,
     renamesMap: Map[String, String],
-    targetTableDesc: TableDescription
-  )(implicit spark: SparkSession): Unit = {
+    targetTableDesc: TableDescription)(implicit spark: SparkSession): Unit = {
     val rdd = msgs.flatMap(_.toSeq)
 
     val putCount = spark.sparkContext.longAccumulator("putCount")
@@ -57,10 +56,9 @@ object DynamoStreamReplication {
             target.endpoint,
             target.finalCredentials.map(_.toProvider),
             target.region,
-            Seq.empty,
-            target.alternator
+            Seq.empty
           )
-        try
+        try {
           partition.foreach { item =>
             val isPut = item.get(operationTypeColumn) == putOperation
 
@@ -70,14 +68,13 @@ object DynamoStreamReplication {
 
             if (isPut) {
               putCount.add(1)
-              val finalItem = itemWithoutOp.asScala.map { case (key, value) =>
-                renamesMap.getOrElse(key, key) -> value
+              val finalItem = itemWithoutOp.asScala.map {
+                case (key, value) => renamesMap.getOrElse(key, key) -> value
               }.asJava
-              try
+              try {
                 client.putItem(
-                  PutItemRequest.builder().tableName(target.table).item(finalItem).build()
-                )
-              catch {
+                  PutItemRequest.builder().tableName(target.table).item(finalItem).build())
+              } catch {
                 case e: Exception =>
                   log.error(s"Failed to put item into ${target.table}", e)
               }
@@ -87,18 +84,18 @@ object DynamoStreamReplication {
                 .filter { case (key, _) => keyAttributeNames.contains(key) }
                 .map { case (key, value) => renamesMap.getOrElse(key, key) -> value }
                 .asJava
-              try
+              try {
                 client.deleteItem(
-                  DeleteItemRequest.builder().tableName(target.table).key(keyToDelete).build()
-                )
-              catch {
+                  DeleteItemRequest.builder().tableName(target.table).key(keyToDelete).build())
+              } catch {
                 case e: Exception =>
                   log.error(s"Failed to delete item from ${target.table}", e)
               }
             }
           }
-        finally
+        } finally {
           client.close()
+        }
       }
     }
 
@@ -113,14 +110,12 @@ object DynamoStreamReplication {
     }
   }
 
-  def createDStream(
-    spark: SparkSession,
-    streamingContext: StreamingContext,
-    src: SourceSettings.DynamoDB,
-    target: TargetSettings.DynamoDB,
-    targetTableDesc: TableDescription,
-    renamesMap: Map[String, String]
-  ): Unit =
+  def createDStream(spark: SparkSession,
+                    streamingContext: StreamingContext,
+                    src: SourceSettings.DynamoDB,
+                    target: TargetSettings.DynamoDB,
+                    targetTableDesc: TableDescription,
+                    renamesMap: Map[String, String]): Unit =
     new KinesisDynamoDBInputDStream(
       streamingContext,
       streamName        = src.table,
@@ -149,13 +144,15 @@ object DynamoStreamReplication {
         case _ => None
       },
       kinesisCreds = src.credentials
-        .map { case AWSCredentials(accessKey, secretKey, maybeAssumeRole) =>
-          val builder =
-            SparkAWSCredentials.builder
-              .basicCredentials(accessKey, secretKey)
-          for (assumeRole <- maybeAssumeRole)
-            builder.stsCredentials(assumeRole.arn, assumeRole.getSessionName)
-          builder.build()
+        .map {
+          case AWSCredentials(accessKey, secretKey, maybeAssumeRole) =>
+            val builder =
+              SparkAWSCredentials.builder
+                .basicCredentials(accessKey, secretKey)
+            for (assumeRole <- maybeAssumeRole) {
+              builder.stsCredentials(assumeRole.arn, assumeRole.getSessionName)
+            }
+            builder.build()
         }
         .getOrElse(SparkAWSCredentials.builder.build())
     ).foreachRDD { msgs =>

@@ -1,8 +1,8 @@
 package com.scylladb.migrator.readers
 
-import com.scylladb.migrator.config.{ MigratorConfig, SourceSettings }
-import org.apache.spark.scheduler.{ SparkListenerTaskEnd, TaskInfo }
-import org.apache.spark.{ Success, TaskEndReason }
+import com.scylladb.migrator.config.{MigratorConfig, SourceSettings}
+import org.apache.spark.scheduler.{SparkListenerTaskEnd, TaskInfo}
+import org.apache.spark.{Success, TaskEndReason}
 import org.apache.spark.sql.SparkSession
 import java.nio.file.Files
 
@@ -20,33 +20,29 @@ class FileCompletionListenerTest extends munit.FunSuite {
     super.afterAll()
   }
 
-  def createMockTaskEnd(
-    partitionId: Int,
-    stageId: Int = 0,
-    success: Boolean = true
-  ): SparkListenerTaskEnd = {
+  def createMockTaskEnd(partitionId: Int, stageId: Int = 0, success: Boolean = true): SparkListenerTaskEnd = {
     val taskInfo = new TaskInfo(
-      taskId        = partitionId.toLong,
-      index         = partitionId,
+      taskId = partitionId.toLong,
+      index = partitionId,
       attemptNumber = 0,
-      partitionId   = partitionId,
-      launchTime    = System.currentTimeMillis(),
-      executorId    = "executor-1",
-      host          = "localhost",
-      taskLocality  = org.apache.spark.scheduler.TaskLocality.PROCESS_LOCAL,
-      speculative   = false
+      partitionId = partitionId,
+      launchTime = System.currentTimeMillis(),
+      executorId = "executor-1",
+      host = "localhost",
+      taskLocality = org.apache.spark.scheduler.TaskLocality.PROCESS_LOCAL,
+      speculative = false
     )
 
     val reason: TaskEndReason = if (success) Success else org.apache.spark.TaskKilled("test")
 
     new SparkListenerTaskEnd(
-      stageId             = stageId,
-      stageAttemptId      = 0,
-      taskType            = "ResultTask",
-      reason              = reason,
-      taskInfo            = taskInfo,
+      stageId = stageId,
+      stageAttemptId = 0,
+      taskType = "ResultTask",
+      reason = reason,
+      taskInfo = taskInfo,
       taskExecutorMetrics = null,
-      taskMetrics         = null
+      taskMetrics = null
     )
   }
 
@@ -55,14 +51,14 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
     try {
       val config = MigratorConfig(
-        source           = SourceSettings.Parquet("dummy", None, None, None),
-        target           = null,
-        renames          = None,
-        savepoints       = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
-        skipTokenRanges  = None,
-        skipSegments     = None,
+        source = SourceSettings.Parquet("dummy", None, None, None),
+        target = null,
+        renames = None,
+        savepoints = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
+        skipTokenRanges = None,
+        skipSegments = None,
         skipParquetFiles = None,
-        validation       = None
+        validation = None
       )
 
       val manager = ParquetSavepointsManager(config, spark.sparkContext)
@@ -102,14 +98,15 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
         assertEquals(listener.getCompletedFilesCount, 3)
 
-      } finally
+      } finally {
         manager.close()
+      }
 
-    } finally
-      Files
-        .walk(tempDir)
+    } finally {
+      Files.walk(tempDir)
         .sorted(java.util.Comparator.reverseOrder())
         .forEach(Files.delete)
+    }
   }
 
   test("FileCompletionListener tracks multi-partition files") {
@@ -117,14 +114,14 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
     try {
       val config = MigratorConfig(
-        source           = SourceSettings.Parquet("dummy", None, None, None),
-        target           = null,
-        renames          = None,
-        savepoints       = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
-        skipTokenRanges  = None,
-        skipSegments     = None,
+        source = SourceSettings.Parquet("dummy", None, None, None),
+        target = null,
+        renames = None,
+        savepoints = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
+        skipTokenRanges = None,
+        skipSegments = None,
         skipParquetFiles = None,
-        validation       = None
+        validation = None
       )
 
       val manager = ParquetSavepointsManager(config, spark.sparkContext)
@@ -166,14 +163,15 @@ class FileCompletionListenerTest extends munit.FunSuite {
         listener.onTaskEnd(createMockTaskEnd(4))
         assertEquals(listener.getCompletedFilesCount, 2, "Both files should be complete")
 
-      } finally
+      } finally {
         manager.close()
+      }
 
-    } finally
-      Files
-        .walk(tempDir)
+    } finally {
+      Files.walk(tempDir)
         .sorted(java.util.Comparator.reverseOrder())
         .forEach(Files.delete)
+    }
   }
 
   test("FileCompletionListener handles failed tasks correctly") {
@@ -181,14 +179,14 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
     try {
       val config = MigratorConfig(
-        source           = SourceSettings.Parquet("dummy", None, None, None),
-        target           = null,
-        renames          = None,
-        savepoints       = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
-        skipTokenRanges  = None,
-        skipSegments     = None,
+        source = SourceSettings.Parquet("dummy", None, None, None),
+        target = null,
+        renames = None,
+        savepoints = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
+        skipTokenRanges = None,
+        skipSegments = None,
         skipParquetFiles = None,
-        validation       = None
+        validation = None
       )
 
       val manager = ParquetSavepointsManager(config, spark.sparkContext)
@@ -218,14 +216,15 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
         assertEquals(listener.getCompletedFilesCount, 1)
 
-      } finally
+      } finally {
         manager.close()
+      }
 
-    } finally
-      Files
-        .walk(tempDir)
+    } finally {
+      Files.walk(tempDir)
         .sorted(java.util.Comparator.reverseOrder())
         .forEach(Files.delete)
+    }
   }
 
   test("FileCompletionListener is idempotent for duplicate task completions") {
@@ -233,14 +232,14 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
     try {
       val config = MigratorConfig(
-        source           = SourceSettings.Parquet("dummy", None, None, None),
-        target           = null,
-        renames          = None,
-        savepoints       = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
-        skipTokenRanges  = None,
-        skipSegments     = None,
+        source = SourceSettings.Parquet("dummy", None, None, None),
+        target = null,
+        renames = None,
+        savepoints = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
+        skipTokenRanges = None,
+        skipSegments = None,
         skipParquetFiles = None,
-        validation       = None
+        validation = None
       )
 
       val manager = ParquetSavepointsManager(config, spark.sparkContext)
@@ -261,14 +260,15 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
         assertEquals(listener.getCompletedFilesCount, 1)
 
-      } finally
+      } finally {
         manager.close()
+      }
 
-    } finally
-      Files
-        .walk(tempDir)
+    } finally {
+      Files.walk(tempDir)
         .sorted(java.util.Comparator.reverseOrder())
         .forEach(Files.delete)
+    }
   }
 
   test("FileCompletionListener provides accurate progress report") {
@@ -276,14 +276,14 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
     try {
       val config = MigratorConfig(
-        source           = SourceSettings.Parquet("dummy", None, None, None),
-        target           = null,
-        renames          = None,
-        savepoints       = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
-        skipTokenRanges  = None,
-        skipSegments     = None,
+        source = SourceSettings.Parquet("dummy", None, None, None),
+        target = null,
+        renames = None,
+        savepoints = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
+        skipTokenRanges = None,
+        skipSegments = None,
         skipParquetFiles = None,
-        validation       = None
+        validation = None
       )
 
       val manager = ParquetSavepointsManager(config, spark.sparkContext)
@@ -317,14 +317,15 @@ class FileCompletionListenerTest extends munit.FunSuite {
         val file1CompleteReport = listener.getProgressReport
         assert(file1CompleteReport.contains("1/2 files"))
 
-      } finally
+      } finally {
         manager.close()
+      }
 
-    } finally
-      Files
-        .walk(tempDir)
+    } finally {
+      Files.walk(tempDir)
         .sorted(java.util.Comparator.reverseOrder())
         .forEach(Files.delete)
+    }
   }
 
   test("FileCompletionListener handles multiple files per partition") {
@@ -332,14 +333,14 @@ class FileCompletionListenerTest extends munit.FunSuite {
 
     try {
       val config = MigratorConfig(
-        source           = SourceSettings.Parquet("dummy", None, None, None),
-        target           = null,
-        renames          = None,
-        savepoints       = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
-        skipTokenRanges  = None,
-        skipSegments     = None,
+        source = SourceSettings.Parquet("dummy", None, None, None),
+        target = null,
+        renames = None,
+        savepoints = com.scylladb.migrator.config.Savepoints(300, tempDir.toString),
+        skipTokenRanges = None,
+        skipSegments = None,
         skipParquetFiles = None,
-        validation       = None
+        validation = None
       )
 
       val manager = ParquetSavepointsManager(config, spark.sparkContext)
@@ -360,13 +361,14 @@ class FileCompletionListenerTest extends munit.FunSuite {
         listener.onTaskEnd(createMockTaskEnd(0))
 
         assertEquals(listener.getCompletedFilesCount, 2)
-      } finally
+      } finally {
         manager.close()
+      }
 
-    } finally
-      Files
-        .walk(tempDir)
+    } finally {
+      Files.walk(tempDir)
         .sorted(java.util.Comparator.reverseOrder())
         .forEach(Files.delete)
+    }
   }
 }

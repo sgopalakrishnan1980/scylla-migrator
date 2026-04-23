@@ -1,4 +1,4 @@
-FROM openjdk:17-jdk-slim AS build
+FROM eclipse-temurin:11-jdk AS build
 
 # Install sbt
 RUN apt-get update && apt-get install -y curl gnupg && \
@@ -13,11 +13,10 @@ WORKDIR /app
 # Copy project files into the container
 COPY . /app
 
-# Set JAVA_HOME
-ENV JAVA_HOME=/usr/local/openjdk-17
+# JAVA_HOME is set by eclipse-temurin base image
 
-# Build the assembly JAR
-RUN export TERM=xterm-color && sbt -mem 8192 migrator/assembly
+# Run build.sh to produce the jar
+RUN chmod +x build.sh && ./build.sh
 
 FROM scratch AS final
 COPY --from=build /app/migrator/target/scala-2.13/scylla-migrator-assembly.jar .

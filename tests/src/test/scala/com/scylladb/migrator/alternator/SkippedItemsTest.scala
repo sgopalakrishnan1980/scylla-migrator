@@ -1,32 +1,14 @@
 package com.scylladb.migrator.alternator
 
 import com.scylladb.migrator.SparkUtils.successfullyPerformMigration
-import software.amazon.awssdk.services.dynamodb.model.{
-  AttributeValue,
-  GetItemRequest,
-  PutItemRequest,
-  TimeToLiveSpecification,
-  UpdateTimeToLiveRequest
-}
+import software.amazon.awssdk.services.dynamodb.model.{AttributeValue, GetItemRequest, PutItemRequest, TimeToLiveSpecification, UpdateTimeToLiveRequest}
 
 import scala.jdk.CollectionConverters._
 import scala.util.chaining._
 
 class SkippedItemsTest extends MigratorSuiteWithDynamoDBLocal {
 
-  withTable("TtlTable").test(
-    "Expired items should be filtered out from the source table (PAY_PER_REQUEST)"
-  ) { tableName =>
-    runTtlTest(tableName, "dynamodb-to-alternator-ttl.yaml")
-  }
-
-  withTable("TtlTable").test(
-    "Expired items should be filtered out from the source table (PROVISIONED)"
-  ) { tableName =>
-    runTtlTest(tableName, "dynamodb-to-alternator-ttl-provisioned.yaml")
-  }
-
-  private def runTtlTest(tableName: String, configFile: String): Unit = {
+  withTable("TtlTable").test("Expired items should be filtered out from the source table") { tableName =>
     // Insert two items, one of them is expired
     val oneDay = 24 * 60 * 60 // seconds
     val now = System.currentTimeMillis() / 1000 // seconds
@@ -44,8 +26,7 @@ class SkippedItemsTest extends MigratorSuiteWithDynamoDBLocal {
     )
 
     // Enable TTL
-    sourceDDb()
-      .updateTimeToLive(
+    sourceDDb().updateTimeToLive(
         UpdateTimeToLiveRequest
           .builder()
           .tableName(tableName)
@@ -74,7 +55,7 @@ class SkippedItemsTest extends MigratorSuiteWithDynamoDBLocal {
         assertEquals(itemResult.item.asScala.toMap, item2Data)
       }
 
-    successfullyPerformMigration(configFile)
+    successfullyPerformMigration("dynamodb-to-alternator-ttl.yaml")
 
     checkItemWasMigrated(tableName, keys1, item1Data)
 
@@ -84,6 +65,7 @@ class SkippedItemsTest extends MigratorSuiteWithDynamoDBLocal {
       .tap { itemResult =>
         assert(!itemResult.hasItem)
       }
+
   }
 
 }

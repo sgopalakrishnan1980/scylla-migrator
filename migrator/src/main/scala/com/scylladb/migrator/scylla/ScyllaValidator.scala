@@ -11,9 +11,9 @@ import com.datastax.spark.connector.cql.{ CassandraConnector, Schema }
 import com.scylladb.migrator.Connectors
 import com.scylladb.migrator.config.{ MigratorConfig, SourceSettings, TargetSettings }
 import com.scylladb.migrator.validation.RowComparisonFailure
-import org.apache.logging.log4j.LogManager
+import org.apache.log4j.LogManager
 import org.apache.spark.sql.SparkSession
-import com.scylladb.migrator.ConsistencyLevelUtils
+import com.datastax.oss.driver.api.core.ConsistencyLevel
 import com.datastax.spark.connector.rdd.ReadConf
 
 /** The C* to Scylla migration validator */
@@ -24,13 +24,11 @@ object ScyllaValidator {
   def runValidation(
     sourceSettings: SourceSettings.Cassandra,
     targetSettings: TargetSettings.Scylla,
-    config: MigratorConfig
-  )(implicit spark: SparkSession): List[RowComparisonFailure] = {
+    config: MigratorConfig)(implicit spark: SparkSession): List[RowComparisonFailure] = {
 
     val validationConfig =
       config.validation.getOrElse(
-        sys.error("Missing required property 'validation' in the configuration file.")
-      )
+        sys.error("Missing required property 'validation' in the configuration file."))
 
     val sourceConnector: CassandraConnector =
       Connectors.sourceConnector(spark.sparkContext.getConf, sourceSettings)
@@ -39,8 +37,7 @@ object ScyllaValidator {
 
     val sourceTableDef =
       sourceConnector.withSessionDo(
-        Schema.tableFromCassandra(_, sourceSettings.keyspace, sourceSettings.table)
-      )
+        Schema.tableFromCassandra(_, sourceSettings.keyspace, sourceSettings.table))
 
     val source = {
       val regularColumnsProjection =
@@ -60,11 +57,20 @@ object ScyllaValidator {
         (sourceTableDef.partitionKey ++ sourceTableDef.clusteringColumns)
           .map(colDef => ColumnName(colDef.columnName, config.renamesMap.get(colDef.columnName)))
 
-      val consistencyLevel =
-        ConsistencyLevelUtils.parseConsistencyLevel(sourceSettings.consistencyLevel)
-      log.info(
-        s"Using consistencyLevel [${consistencyLevel}] for VALIDATOR SOURCE based on validator source config [${sourceSettings.consistencyLevel}]"
-      )
+      val consistencyLevel = sourceSettings.consistencyLevel match {
+        case "LOCAL_QUORUM" => ConsistencyLevel.LOCAL_QUORUM
+        case "QUORUM"       => ConsistencyLevel.QUORUM
+        case "LOCAL_ONE"    => ConsistencyLevel.LOCAL_ONE
+        case "ONE"          => ConsistencyLevel.ONE
+        case _              => ConsistencyLevel.LOCAL_QUORUM
+      }
+      if (consistencyLevel.toString == sourceSettings.consistencyLevel) {
+        log.info(
+          s"Using consistencyLevel [${consistencyLevel}] for VALIDATOR SOURCE based on validator source config [${sourceSettings.consistencyLevel}]")
+      } else {
+        log.info(
+          s"Using DEFAULT consistencyLevel [${consistencyLevel}] for VALIDATOR SOURCE based on unrecognized validator source config [${sourceSettings.consistencyLevel}]")
+      }
 
       spark.sparkContext
         .cassandraTable(sourceSettings.keyspace, sourceSettings.table)
@@ -107,22 +113,22 @@ object ScyllaValidator {
           targetSettings.keyspace,
           targetSettings.table,
           SomeColumns(primaryKeyProjection ++ regularColumnsProjection: _*),
-          SomeColumns(joinKey: _*)
-        )
+          SomeColumns(joinKey: _*))
         .withConnector(targetConnector)
     }
 
     joined
-      .flatMap { case (l, r) =>
-        RowComparisonFailure.compareCassandraRows(
-          l,
-          r,
-          validationConfig.floatingPointTolerance,
-          validationConfig.timestampMsTolerance,
-          validationConfig.ttlToleranceMillis,
-          validationConfig.writetimeToleranceMillis,
-          validationConfig.compareTimestamps
-        )
+      .flatMap {
+        case (l, r) =>
+          RowComparisonFailure.compareCassandraRows(
+            l,
+            r,
+            validationConfig.floatingPointTolerance,
+            validationConfig.timestampMsTolerance,
+            validationConfig.ttlToleranceMillis,
+            validationConfig.writetimeToleranceMillis,
+            validationConfig.compareTimestamps
+          )
       }
       .take(validationConfig.failuresToFetch)
       .toList

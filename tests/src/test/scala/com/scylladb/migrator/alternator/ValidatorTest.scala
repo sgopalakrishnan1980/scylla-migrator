@@ -1,31 +1,20 @@
 package com.scylladb.migrator.alternator
 
-import com.scylladb.migrator.SparkUtils.{ performValidation, successfullyPerformMigration }
-import software.amazon.awssdk.services.dynamodb.model.{
-  AttributeAction,
-  AttributeValue,
-  AttributeValueUpdate,
-  PutItemRequest,
-  UpdateItemRequest
-}
+import com.scylladb.migrator.SparkUtils.{submitSparkJob, successfullyPerformMigration}
+import software.amazon.awssdk.services.dynamodb.model.{AttributeAction, AttributeValue, AttributeValueUpdate, PutItemRequest, UpdateItemRequest}
 
-import scala.concurrent.duration.{ Duration, DurationInt }
+import scala.concurrent.duration.{Duration, DurationInt}
 import scala.jdk.CollectionConverters._
+import scala.util.chaining._
 
 class ValidatorTest extends MigratorSuiteWithDynamoDBLocal {
 
   override val munitTimeout: Duration = 120.seconds
 
-  withTable("BasicTest").test("Validate migration (PAY_PER_REQUEST)") { tableName =>
-    runValidatorTest(tableName, "dynamodb-to-alternator-basic.yaml")
-  }
+  withTable("BasicTest").test("Validate migration") { tableName =>
+    val configFile = "dynamodb-to-alternator-basic.yaml"
 
-  withTable("BasicTest").test("Validate migration (PROVISIONED)") { tableName =>
-    runValidatorTest(tableName, "dynamodb-to-alternator-basic-provisioned.yaml")
-  }
-
-  private def runValidatorTest(tableName: String, configFile: String): Unit = {
-    val keys = Map("id" -> AttributeValue.fromS("12345"))
+    val keys = Map("id"   -> AttributeValue.fromS("12345"))
     val attrs = Map("foo" -> AttributeValue.fromS("bar"))
     val itemData = keys ++ attrs
 
@@ -36,7 +25,9 @@ class ValidatorTest extends MigratorSuiteWithDynamoDBLocal {
     successfullyPerformMigration(configFile)
 
     // Perform the validation
-    assertEquals(performValidation(configFile), 0, "Validation failed")
+    submitSparkJob(configFile, "com.scylladb.migrator.Validator").exitValue().tap { statusCode =>
+      assertEquals(statusCode, 0, "Validation failed")
+    }
 
     // Change the value of an item
     targetAlternator().updateItem(
@@ -46,18 +37,18 @@ class ValidatorTest extends MigratorSuiteWithDynamoDBLocal {
         .key(keys.asJava)
         .attributeUpdates(
           Map(
-            "foo" -> AttributeValueUpdate
-              .builder()
+            "foo" -> AttributeValueUpdate.builder()
               .value(AttributeValue.fromS("baz"))
-              .action(AttributeAction.PUT)
-              .build()
+              .action(AttributeAction.PUT).build()
           ).asJava
         )
         .build()
     )
 
     // Check that the validation failed because of the introduced change
-    assertEquals(performValidation(configFile), 1)
+    submitSparkJob(configFile, "com.scylladb.migrator.Validator").exitValue().tap { statusCode =>
+      assertEquals(statusCode, 1)
+    }
   }
 
 }

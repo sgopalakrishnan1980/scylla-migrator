@@ -8,7 +8,6 @@ services:
     working_dir: /home/dynamodblocal
 
   spark-master:
-    image: ${SPARK_IMAGE:-spark-migrator}
     build: dockerfiles/spark
     command: master
     environment:
@@ -20,7 +19,6 @@ services:
       - ./spark-data:/app
 
   spark-worker:
-    image: ${SPARK_IMAGE:-spark-migrator}
     build: dockerfiles/spark
     command: worker
     environment:

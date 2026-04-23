@@ -1,8 +1,8 @@
 # Global variables
 # You can set these variables from the command line.
-UV            = uv
+POETRY        = poetry
 SPHINXOPTS    = -j auto
-SPHINXBUILD   = $(UV) run sphinx-build
+SPHINXBUILD   = $(POETRY) run sphinx-build
 PAPER         =
 BUILDDIR      = _build
 SOURCEDIR     = source
@@ -19,15 +19,15 @@ all: dirhtml
 # Setup commands
 .PHONY: setupenv
 setupenv:
-	pip install -q uv
+	pip install -q poetry
 
 .PHONY: setup
 setup:
-	$(UV) sync
+	$(POETRY) update
 
 .PHONY: update
 update:
-	$(UV) sync --upgrade
+	$(POETRY) update
 
 # Clean commands
 .PHONY: pristine
@@ -65,24 +65,24 @@ epub3: setup
 
 .PHONY: multiversion
 multiversion: setup
-	$(UV) run sphinx-multiversion source $(BUILDDIR)/dirhtml
+	$(POETRY) run sphinx-multiversion source $(BUILDDIR)/dirhtml
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/dirhtml."
 
 .PHONY: redirects
 redirects: setup
-	$(UV) run redirects-cli fromfile --yaml-file _utils/redirects.yaml --output-dir $(BUILDDIR)/dirhtml
+	$(POETRY) run redirects-cli fromfile --yaml-file _utils/redirects.yaml --output-dir $(BUILDDIR)/dirhtml
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/dirhtml."
 
 # Preview commands
 .PHONY: preview
 preview: setup
-	$(UV) run sphinx-autobuild -b dirhtml $(ALLSPHINXOPTS) $(BUILDDIR)/dirhtml --port 5500
+	$(POETRY) run sphinx-autobuild -b dirhtml $(ALLSPHINXOPTS) $(BUILDDIR)/dirhtml --port 5500
 
 .PHONY: multiversionpreview
 multiversionpreview: multiversion
-	$(UV) run python -m http.server 5500 --directory $(BUILDDIR)/dirhtml
+	$(POETRY) run python -m http.server 5500 --directory $(BUILDDIR)/dirhtml
 
 # Test commands
 .PHONY: test

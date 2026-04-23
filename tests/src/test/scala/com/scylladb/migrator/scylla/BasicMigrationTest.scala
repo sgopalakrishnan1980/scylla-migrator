@@ -3,19 +3,14 @@ package com.scylladb.migrator.scylla
 import com.datastax.oss.driver.api.querybuilder.QueryBuilder
 import com.datastax.oss.driver.api.querybuilder.QueryBuilder.literal
 import com.datastax.oss.driver.api.querybuilder.term.Term
-import com.scylladb.migrator.{ CassandraCompat, Integration }
 import com.scylladb.migrator.SparkUtils.successfullyPerformMigration
-import org.junit.experimental.categories.Category
 
 import scala.jdk.CollectionConverters._
 import scala.util.chaining._
 
-abstract class BasicMigrationTest(version: CassandraVersion) extends MigratorSuite(version.port) {
+class BasicMigrationTest extends MigratorSuite(sourcePort = 9043) {
 
-  private val configFile =
-    CassandraVersion.configForSource("cassandra-to-scylla-basic.yaml", version)
-
-  withTable("BasicTest").test(s"Cassandra ${version.label}: basic migration") { tableName =>
+  withTable("BasicTest").test("Read from source and write to target") { tableName =>
     val insertStatement =
       QueryBuilder
         .insertInto(keyspace, tableName)
@@ -23,14 +18,16 @@ abstract class BasicMigrationTest(version: CassandraVersion) extends MigratorSui
           Map[String, Term](
             "id"  -> literal("12345"),
             "foo" -> literal("bar")
-          ).asJava
-        )
+          ).asJava)
         .build()
 
+    // Insert some items
     sourceCassandra().execute(insertStatement)
 
-    successfullyPerformMigration(configFile)
+    // Perform the migration
+    successfullyPerformMigration("cassandra-to-scylla-basic.yaml")
 
+    // Check that the item has been migrated to the target table
     val selectAllStatement = QueryBuilder
       .selectFrom(keyspace, tableName)
       .all()
@@ -45,11 +42,3 @@ abstract class BasicMigrationTest(version: CassandraVersion) extends MigratorSui
   }
 
 }
-
-@Category(Array(classOf[Integration], classOf[CassandraCompat]))
-class Cassandra2BasicMigrationTest extends BasicMigrationTest(CassandraVersion.V2)
-@Category(Array(classOf[Integration], classOf[CassandraCompat]))
-class Cassandra3BasicMigrationTest extends BasicMigrationTest(CassandraVersion.V3)
-class Cassandra4BasicMigrationTest extends BasicMigrationTest(CassandraVersion.V4)
-@Category(Array(classOf[Integration], classOf[CassandraCompat]))
-class Cassandra5BasicMigrationTest extends BasicMigrationTest(CassandraVersion.V5)

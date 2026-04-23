@@ -6,6 +6,9 @@ if [ "$1" == "master" ]
 then
   echo "Starting a Spark master node"
   start-master.sh
+  mkdir -p /tmp/spark-events
+  echo "Starting Spark History Server"
+  start-history-server.sh
 elif [ "$1" == "worker" ]
 then
   echo "Starting a Spark worker node"

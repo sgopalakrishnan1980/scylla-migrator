@@ -2,7 +2,7 @@ services:
 
   dynamodb:
     command: "-jar DynamoDBLocal.jar -sharedDb -inMemory"
-    image: "amazon/dynamodb-local:2.5.3"
+    image: "amazon/dynamodb-local:latest"
     expose:
       - 8001
     ports:
@@ -10,10 +10,7 @@ services:
     working_dir: /home/dynamodblocal
 
   cassandra:
-    image: cassandra:4.1
-    environment:
-      MAX_HEAP_SIZE: 256M
-      HEAP_NEWSIZE: 64M
+    image: cassandra:latest
     volumes:
       - ./tests/docker/cassandra:/var/lib/cassandra
     ports:
@@ -21,44 +18,8 @@ services:
     expose:
       - 9043
 
-  cassandra5:
-    image: cassandra:5.0
-    environment:
-      MAX_HEAP_SIZE: 256M
-      HEAP_NEWSIZE: 64M
-    volumes:
-      - ./tests/docker/cassandra5:/var/lib/cassandra
-    ports:
-      - "9047:9042"
-    expose:
-      - 9047
-
-  cassandra3:
-    image: cassandra:3.11
-    environment:
-      MAX_HEAP_SIZE: 256M
-      HEAP_NEWSIZE: 64M
-    volumes:
-      - ./tests/docker/cassandra3:/var/lib/cassandra
-    ports:
-      - "9045:9042"
-    expose:
-      - 9045
-
-  cassandra2:
-    image: cassandra:2.2
-    environment:
-      MAX_HEAP_SIZE: 256M
-      HEAP_NEWSIZE: 64M
-    volumes:
-      - ./tests/docker/cassandra2:/var/lib/cassandra
-    ports:
-      - "9046:9042"
-    expose:
-      - 9046
-
   scylla-source:
-    image: scylladb/scylla:${SCYLLA_VERSION:-latest}
+    image: scylladb/scylla:latest
     volumes:
       - "./tests/docker/scylla-source:/var/lib/scylla"
     ports:
@@ -71,8 +32,9 @@ services:
       --memory 2048M
       --alternator-port 8000
       --alternator-write-isolation only_rmw_uses_lwt
+      --tablets-mode-for-new-keyspaces disabled
   scylla:
-    image: scylladb/scylla:${SCYLLA_VERSION:-latest}
+    image: scylladb/scylla:latest
     volumes:
       - "./tests/docker/scylla:/var/lib/scylla"
     ports:
@@ -83,9 +45,10 @@ services:
       --memory 2048M
       --alternator-port 8000
       --alternator-write-isolation only_rmw_uses_lwt
+      --tablets-mode-for-new-keyspaces disabled
 
   s3:
-    image: localstack/localstack:s3-community-archive
+    image: localstack/localstack:s3-latest
     ports:
       - "127.0.0.1:4566:4566"            # LocalStack Gateway
     environment:
@@ -95,7 +58,6 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock"
 
   spark-master:
-    image: ${SPARK_IMAGE:-spark-migrator}
     build: dockerfiles/spark
     command: master
     environment:
@@ -114,7 +76,6 @@ services:
       - ./tests/docker/parquet:/app/parquet
 
   spark-worker:
-    image: ${SPARK_IMAGE:-spark-migrator}
     build: dockerfiles/spark
     command: worker
     environment:

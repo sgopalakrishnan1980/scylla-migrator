@@ -15,11 +15,10 @@ TAGS = []
 BRANCHES = [
     "master",
     "branch-1.0.x",
-    "branch-1.1.x",
-    "branch-2.0.x"
+    "branch-1.1.x"
 ]
 # Sets the latest version.
-LATEST_VERSION = "branch-2.0.x"
+LATEST_VERSION = "branch-1.1.x"
 # Set which versions are not released yet.
 # Todo: List master when there is more than one version.
 UNSTABLE_VERSIONS = ["master"]
@@ -56,7 +55,7 @@ author = "ScyllaDB Project Contributors"
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", ".venv"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "sphinx"
